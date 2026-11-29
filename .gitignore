@@ -1,4 +1,27 @@
-App/
-Data/
-bin/
-obj/
+# .NET build, publish and test output
+[Bb]in/
+[Oo]bj/
+/artifacts/
+/publish/
+TestResults/
+/.mhw-install-*/
+
+# Local library, archives and deployment state
+/App/
+/Data/
+/ModManagerData/
+/ModsCache/
+/nativePC/
+/library-location.txt
+
+# Per-user IDE state
+.vs/
+.idea/
+*.csproj.user
+*.suo
+*.sln.docstates
+*.DotSettings.user
+
+# Windows Explorer metadata
+Thumbs.db
+Desktop.ini
