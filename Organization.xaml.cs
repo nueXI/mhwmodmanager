@@ -54,8 +54,16 @@ public partial class MainWindow
             var favorite = new CheckBox {Name="FavoriteChoice",Content="Favorite",Margin=new Thickness(0,12,0,0),
                 IsThreeState=initial==null,IsChecked=initial,ToolTip="A mixed selection keeps each mod’s current setting"};
             panel.Children.Add(favorite);
-            if (Dialog("Organize mods",panel,"Save"))
-                lib.Organize(ids,Library.ParseTags(add.Text),Library.ParseTags(remove.Text),favorite.IsChecked);
+            var group = new ComboBox { IsEditable=true,ItemsSource=lib.State.Mods.Select(m=>m.Family)
+                .Where(f=>f.Length>0).Distinct(Paths.CI).Order(Paths.CI).ToArray() };
+            var mixed = selected.Any(m=>!Paths.CI.Equals(m.Family,selected[0].Family));
+            group.Text = mixed ? "" : selected[0].Family;
+            Label(mixed ? "Variant group (mixed · leave blank to keep existing groups)" : "Variant group (optional)");
+            panel.Children.Add(group);
+            Label("Enabling a grouped mod with its Deploy switch disables its other variants.");
+            if (Dialog("Organize mods",new ScrollViewer {Content=panel},"Save"))
+                lib.Organize(ids,Library.ParseTags(add.Text),Library.ParseTags(remove.Text),favorite.IsChecked,
+                    mixed && string.IsNullOrWhiteSpace(group.Text) ? null : group.Text.Trim());
             return Task.CompletedTask;
         });
     }

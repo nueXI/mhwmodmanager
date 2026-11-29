@@ -59,11 +59,16 @@ internal sealed partial class Library
             if (singleVariant) stamps[target] = Stamp(target);
             Adopt(new([mod], [], stamps), Paths.CI.Equals(source, target) ? null : source);
         }
+        PlaceArchive(source,target,stamp,Record);
+    }
+
+    public void PlaceArchive(string source,string target,string stamp,Action record)
+    {
         if (Paths.CI.Equals(source, target))
         {
             using var guard = File.OpenRead(source);
             if (Stamp(source) != stamp) throw new IOException("Archive changed. Import it again.");
-            Record();
+            record();
             return;
         }
         Directory.CreateDirectory(CacheFolder);
@@ -83,7 +88,7 @@ internal sealed partial class Library
             File.SetLastWriteTimeUtc(staging, File.GetLastWriteTimeUtc(source));
             File.Move(staging, target); // Never overwrite a collision that appeared after review.
             using var published = File.OpenRead(target);
-            Record();
+            record();
             int delete = 1;
             if (!SetFileInformationByHandle(handle, 4, ref delete, sizeof(int)))
                 throw new IOException("Added to the cache. Windows kept the original archive at " + source);

@@ -28,6 +28,16 @@ The installer publishes a Release build, runs the built-in self-test against a t
 - Select **Conflicts only** to narrow the tree. Click an archive in the shared-path panel to jump to its library entry, or choose **Win…** to review the effect of changing priority.
 - Sort by **Date added** or **Last installed**, organize mods with tags and favorites, and pin a loadout to switch back to its file selections and priorities.
 
+## Updates, variants and troubleshooting
+
+When an imported archive resembles an existing entry, choose **Compare with** to review the added, changed, and removed paths. Choose **Add as a separate mod** to keep both entries. **More → Replace archive…** opens the comparison directly for a selected mod. Replacement carries forward the checked paths that still exist. New paths start unchecked. The review shows the cache destination and where the previous archive remains.
+
+Select related mods, open **Organize…**, and give them a **Variant group**. Enable a member to review switching off the other members. A batch can enable one member per group. Loading an existing loadout preserves its saved selections and flags groups with multiple active variants.
+
+- **Library activity…** shows the latest 200 recorded actions. Launching the game from the manager creates a bookmark for **Since last game launch**. Each action lists up to 200 change details.
+- **Library health check…** checks archive locations, verifies deployed file contents, and lists unmanaged files under `nativePC`. Select a missing archive to locate it. The manager verifies the stored paths and file hashes before relinking.
+- **More → Notes and screenshot…** stores personal notes and a screenshot preview with the library. Both appear in the mod inspector. Notes and variant group names are searchable.
+
 ## Bring over a legacy library
 
 Choose **Migrate old cache…** and select the legacy `ModsCache` folder. Keep the original `ModManagerData` directory together so the manager can also read its `mods.db`. Review the migration results. **Legacy snapshot…** lets you review recorded file selections when a database was imported.

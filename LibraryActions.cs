@@ -5,13 +5,14 @@ internal sealed partial class Library
     public static List<string> ParseTags(string text) => text.Split(',',StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Distinct(Paths.CI).Order(Paths.CI).ToList();
 
-    public void Organize(IEnumerable<string> ids, IEnumerable<string> add, IEnumerable<string> remove, bool? favorite)
+    public void Organize(IEnumerable<string> ids, IEnumerable<string> add, IEnumerable<string> remove, bool? favorite, string? family = null)
     {
         var selected = ids.ToHashSet();
         var next = Copy();
         foreach (var mod in next.Mods.Where(m => selected.Contains(m.Id)))
         {
             mod.Tags = mod.Tags.Union(add, Paths.CI).Except(remove,Paths.CI).Order(Paths.CI).ToList();
+            if (family != null) mod.Family = family;
             if (favorite.HasValue) mod.Favorite = favorite.Value;
         }
         Save(next);
@@ -21,8 +22,14 @@ internal sealed partial class Library
     {
         var next = Copy();
         var selected = ids.ToHashSet();
-        foreach (var mod in next.Mods.Where(m => selected.Contains(m.Id)))
-            Inventory.Select(mod,mod.Files.Select(f => f.Path),install,ignoreRoot);
+        var mods = next.Mods.Where(m => selected.Contains(m.Id)).ToArray();
+        if (install && mods.Where(m => m.Family.Length > 0).GroupBy(m => m.Family,Paths.CI).Any(g => g.Count() > 1))
+            throw new IOException("Select one variant from each group to enable.");
+        foreach (var mod in mods)
+        {
+            if (install) SelectVariant(next,mod,ignoreRoot);
+            else Inventory.Select(mod,mod.Files.Select(f => f.Path),false,ignoreRoot);
+        }
         return next;
     }
 
@@ -36,6 +43,7 @@ internal sealed partial class Library
         competing.IntersectWith(Inventory.EligiblePaths(chosen,ignoreRoot));
         if (competing.Count == 0) throw new IOException("There are no eligible shared files for this choice.");
         Inventory.Select(chosen,competing,true,ignoreRoot);
+        DeactivateAlternatives(next,chosen);
         var last = next.Mods.FindLast(m => m.Id != providerId && m.Active.Any(competing.Contains));
         if (last != null && next.Mods.IndexOf(chosen) < next.Mods.IndexOf(last))
         {

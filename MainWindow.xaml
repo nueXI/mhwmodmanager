@@ -6,10 +6,48 @@
    <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="box" Property="Background" Value="#BA193A"/><Setter TargetName="mark" Property="Text" Value="✓"/></Trigger><Trigger Property="IsChecked" Value="{x:Null}"><Setter TargetName="box" Property="Background" Value="#545459"/><Setter TargetName="mark" Property="Text" Value="−"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger></ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key="RailButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Padding" Value="8,6"/><Setter Property="Margin" Value="0,1"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
-  <Style x:Key="Nav" TargetType="RadioButton"><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-    <Border x:Name="b" Margin="0,2" BorderThickness="3,0,0,0" BorderBrush="Transparent" Padding="9,8" CornerRadius="2"><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Content.Count, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock Text="{Binding Content.Label, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource Ink}"/></DockPanel></Border>
-    <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Wash}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource ActiveNav}"/><Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="b" Property="BorderThickness" Value="1"/></Trigger></ControlTemplate.Triggers>
-  </ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key="SidebarAction" TargetType="Button" BasedOn="{StaticResource RailButton}">
+   <Setter Property="Margin" Value="0,1"/><Setter Property="MinHeight" Value="29"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="ActionSurface" Background="Transparent" CornerRadius="4" BorderBrush="Transparent" BorderThickness="1" Padding="8,3">
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="23"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="13" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="1" Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>
+     </Grid>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ActionSurface" Property="Background" Value="{DynamicResource Wash}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ActionSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="ActionSurface" Property="Opacity" Value=".7"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Nav" TargetType="RadioButton">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,1"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+    <Border x:Name="Surface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5" MinHeight="30">
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="4"/><ColumnDefinition Width="27"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Border x:Name="Selection" Width="3" Height="15" CornerRadius="1.5" HorizontalAlignment="Left"/>
+      <TextBlock x:Name="Icon" Grid.Column="1" FontFamily="Segoe MDL2 Assets" Text="&#xE80A;" FontSize="14" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="2" Text="{Binding Content.Label, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      <Border x:Name="Badge" Grid.Column="3" MinWidth="26" Margin="3,0,5,0" Padding="4,1" CornerRadius="7" Background="{DynamicResource Wash}" VerticalAlignment="Center">
+       <TextBlock FontSize="11" FontWeight="SemiBold" TextAlignment="Center" Foreground="{DynamicResource Muted}" Text="{Binding Content.Count, RelativeSource={RelativeSource TemplatedParent}}"/>
+      </Border>
+     </Grid>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="Tag" Value="Installed"><Setter TargetName="Icon" Property="Text" Value="&#xE73E;"/><Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource MatchInk}"/></Trigger>
+     <Trigger Property="Tag" Value="Partial"><Setter TargetName="Icon" Property="Text" Value="&#xE7C1;"/></Trigger>
+     <Trigger Property="Tag" Value="Conflicting"><Setter TargetName="Icon" Property="Text" Value="&#xE7BA;"/><Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource DifferentInk}"/></Trigger>
+     <Trigger Property="Tag" Value="Not installed"><Setter TargetName="Icon" Property="Text" Value="&#xECCA;"/></Trigger>
+     <Trigger Property="Tag" Value="Favorites"><Setter TargetName="Icon" Property="Text" Value="&#xE734;"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource Wash}"/></Trigger>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource ActiveNav}"/><Setter TargetName="Selection" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key="DeploymentSwitch" TargetType="CheckBox">
    <Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
     <Border x:Name="track" Width="32" Height="18" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource Muted}" Background="{DynamicResource Wash}">
@@ -28,40 +66,101 @@
     <DataTrigger Binding="{Binding DiskState}" Value="Different"><Setter Property="Foreground" Value="{DynamicResource DifferentInk}"/></DataTrigger>
    </Style.Triggers>
   </Style>
-  <Style x:Key="Section" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="11"/><Setter Property="Margin" Value="8,15,0,5"/></Style>
+  <Style x:Key="SidebarSection" TargetType="ContentControl">
+   <Setter Property="Focusable" Value="False"/>
+   <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+   <Setter Property="Margin" Value="0,12,0,4"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContentControl">
+    <Grid Background="{DynamicResource Wash}" SnapsToDevicePixels="True">
+     <Grid.RowDefinitions><RowDefinition Height="2"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Border Background="{DynamicResource Rule}"/>
+     <Border Width="28" HorizontalAlignment="Left" Background="{DynamicResource Accent}"/>
+     <ContentPresenter Grid.Row="1" Margin="8,3,4,4" TextElement.FontWeight="Bold" TextElement.FontSize="12"
+                       TextElement.Foreground="{DynamicResource Ink}"/>
+    </Grid>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <HierarchicalDataTemplate x:Key="PackageTreeNode" ItemsSource="{Binding Children}"><StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Margin="0,0,4,0" StrokeThickness="1" Stroke="{DynamicResource Muted}"><Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Visibility" Value="Visible"/><Setter Property="Fill" Value="White"/><Style.Triggers><DataTrigger Binding="{Binding DiskState}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding DiskState}" Value="Unchecked"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding DiskState}" Value="Installed"><Setter Property="Fill" Value="{DynamicResource MatchInk}"/></DataTrigger><DataTrigger Binding="{Binding DiskState}" Value="Different"><Setter Property="Fill" Value="{DynamicResource DifferentInk}"/></DataTrigger></Style.Triggers></Style></Ellipse.Style></Ellipse><CheckBox Style="{StaticResource FileLabel}" IsChecked="{Binding Checked,Mode=TwoWay}" IsEnabled="{Binding Enabled}" Content="{Binding Name}" GotKeyboardFocus="NodeFocus"/><TextBlock Text="{Binding State}" Opacity=".68" Margin="9,0,0,0" VerticalAlignment="Center"/></StackPanel></HierarchicalDataTemplate>
  </Window.Resources>
- <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="184"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <Border x:Name="RailPane" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,1,0" Padding="12,18,12,10">
+ <local:SidebarLayoutGrid x:Name="WorkspaceGrid">
+  <Grid.ColumnDefinitions>
+   <ColumnDefinition x:Name="SidebarColumn" Width="190" MinWidth="170"/>
+   <ColumnDefinition x:Name="DividerColumn" Width="8"/>
+   <ColumnDefinition x:Name="LibraryColumn" Width="*" MinWidth="620"/>
+  </Grid.ColumnDefinitions>
+  <Border x:Name="RailPane" Background="{DynamicResource Panel}" Padding="10,13,5,10">
    <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Margin="7,0,0,20">
-     <StackPanel Orientation="Horizontal"><Viewbox Width="26" Height="32" Margin="0,2,8,0"><Canvas Width="26" Height="32"><Path Data="M13,1 L25,16 13,31 1,16 Z" Stroke="{DynamicResource Accent}" StrokeThickness="1.8"/><Path Data="M13,5 L16,18 13,16 10,18 Z" Fill="{DynamicResource Ink}"/><Path Data="M13,27 L16,18 13,20 10,18 Z" Fill="{DynamicResource Accent}"/></Canvas></Viewbox><TextBlock Text="MHW" FontSize="25" FontWeight="Bold"/></StackPanel>
-     <TextBlock Text="MOD MANAGER" FontSize="10" FontWeight="Bold" Margin="34,0,0,0" Foreground="{DynamicResource Muted}"/>
-    </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom"><Separator Margin="4,8"/><Button Style="{StaticResource RailButton}" Content="Launch game  ↗" Click="LaunchClick"/><Button Style="{StaticResource RailButton}" Content="Game folder…" Click="GameClick"/><CheckBox x:Name="DarkMode" Content="Dark mode" Margin="8,6"/><Button Style="{StaticResource RailButton}" Content="About the manager" Click="AboutClick"/></StackPanel>
-    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
-     <TextBlock Style="{StaticResource Section}" Text="LIBRARY"/>
-     <RadioButton x:Name="AllNav" GroupName="filter" Style="{StaticResource Nav}" Content="All mods" Tag="All" Checked="FilterChanged"/>
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,0,1" Padding="5,1,4,12">
+     <StackPanel Orientation="Horizontal">
+      <Viewbox Width="25" Height="32" Margin="1,0,9,0"><Canvas Width="26" Height="32"><Path Data="M13,1 L25,16 13,31 1,16 Z" Stroke="{DynamicResource Accent}" StrokeThickness="1.8"/><Path Data="M13,5 L16,18 13,16 10,18 Z" Fill="{DynamicResource Ink}"/><Path Data="M13,27 L16,18 13,20 10,18 Z" Fill="{DynamicResource Accent}"/></Canvas></Viewbox>
+      <StackPanel><TextBlock Text="MHW" FontSize="22" FontWeight="Bold"/><TextBlock Text="MOD MANAGER" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/></StackPanel>
+     </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Padding="0,9,0,0">
+     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Button x:Name="LaunchGameButton" Click="LaunchClick" MinHeight="32" Padding="6,4" Background="#A51D36" Foreground="White" BorderBrush="#BD304A" AutomationProperties.Name="Launch game">
+       <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE768;" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="Launch game" FontWeight="SemiBold"/></StackPanel>
+      </Button>
+      <Button x:Name="SettingsButton" Grid.Column="1" Width="32" Margin="0" Padding="0" ToolTip="Settings" AutomationProperties.Name="Settings" Click="OpenSidebarMenu">
+       <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" FontSize="15"/>
+       <Button.ContextMenu><ContextMenu>
+        <MenuItem x:Name="DarkMode" Header="Dark mode" IsCheckable="True"/>
+        <MenuItem Header="Game folder…" Click="GameClick"/>
+        <Separator/><MenuItem Header="About the manager" Click="AboutClick"/>
+       </ContextMenu></Button.ContextMenu>
+      </Button>
+     </Grid>
+    </Border>
+    <ScrollViewer x:Name="SidebarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,5"><StackPanel>
+     <ContentControl Style="{StaticResource SidebarSection}" Content="LIBRARY"/>
+     <RadioButton x:Name="AllNav" GroupName="filter" Style="{StaticResource Nav}" Tag="All" Checked="FilterChanged"/>
      <RadioButton x:Name="InstalledNav" GroupName="filter" Style="{StaticResource Nav}" Tag="Installed" Checked="FilterChanged"/>
      <RadioButton x:Name="PartialNav" GroupName="filter" Style="{StaticResource Nav}" Tag="Partial" Checked="FilterChanged"/>
      <RadioButton x:Name="ConflictNav" GroupName="filter" Style="{StaticResource Nav}" Tag="Conflicting" Checked="FilterChanged"/>
      <RadioButton x:Name="OffNav" GroupName="filter" Style="{StaticResource Nav}" Tag="Not installed" Checked="FilterChanged"/>
      <RadioButton x:Name="FavoritesNav" GroupName="filter" Style="{StaticResource Nav}" Tag="Favorites" Checked="FilterChanged"/>
-     <Button x:Name="TagFilter" Style="{StaticResource RailButton}" AutomationProperties.Name="Filter by tag" ToolTip="Filter by tag" Click="ChooseTag"/>
-     <TextBlock Style="{StaticResource Section}" Text="LOADOUTS"/>
-     <TextBlock x:Name="ProfileStatus" TextWrapping="Wrap" Margin="8,3" Foreground="{DynamicResource Muted}"/>
+     <Button x:Name="TagFilter" Style="{StaticResource SidebarAction}" Tag="&#xE8EC;" AutomationProperties.Name="Filter by tag" ToolTip="Filter by tag" Click="ChooseTag"/>
+     <ContentControl Style="{StaticResource SidebarSection}" Content="LOADOUTS"/>
+     <TextBlock x:Name="ProfileStatus" TextWrapping="Wrap" Margin="8,2" Foreground="{DynamicResource Muted}"/>
      <ItemsControl x:Name="PinnedList"><ItemsControl.ItemTemplate><DataTemplate><DockPanel>
       <Button DockPanel.Dock="Right" Content="×" Padding="4,1" ToolTip="Unpin loadout" Tag="{Binding Name}" Click="Unpin"/>
-      <Button Style="{StaticResource RailButton}" Content="{Binding Name}" Tag="{Binding}" Click="OpenPin"/>
+      <Button Style="{StaticResource RailButton}" ToolTip="{Binding Name}" Tag="{Binding}" Click="OpenPin"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></Button>
      </DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-     <Button Style="{StaticResource RailButton}" Content="Pin current loadout…" Click="PinCurrent"/>
-     <Button Style="{StaticResource RailButton}" Content="Pin saved loadout…" Click="PinFile"/><Button Style="{StaticResource RailButton}" Content="Save current…" Click="SaveLoadout"/><Button Style="{StaticResource RailButton}" Content="Restore loadout…" Click="LoadLoadout"/><Button x:Name="LegacySnapshot" Style="{StaticResource RailButton}" Content="Legacy snapshot…" Click="LegacyClick" ToolTip="Review file selections recorded in the migrated database"/>
-     <TextBlock Style="{StaticResource Section}" Text="LIBRARY TOOLS"/><Button Style="{StaticResource RailButton}" Content="Import folder…" Click="FolderClick"/><Button Style="{StaticResource RailButton}" Content="Migrate old cache…" Click="MigrateClick"/><Button Style="{StaticResource RailButton}" Content="Refresh status" Click="RefreshClick" ToolTip="Check indexed game files (F5)"/>
+     <Button x:Name="ManageLoadouts" Style="{StaticResource SidebarAction}" Tag="&#xE8F1;" Content="Manage loadouts  ▾" Click="OpenSidebarMenu">
+      <Button.ContextMenu><ContextMenu>
+       <MenuItem Header="Pin current loadout…" Click="PinCurrent"/><MenuItem Header="Pin saved loadout…" Click="PinFile"/><Separator/>
+       <MenuItem Header="Save current…" Click="SaveLoadout"/><MenuItem Header="Restore loadout…" Click="LoadLoadout"/>
+       <MenuItem x:Name="LegacySnapshot" Header="Legacy snapshot…" Click="LegacyClick"/>
+      </ContextMenu></Button.ContextMenu>
+     </Button>
+     <ContentControl Style="{StaticResource SidebarSection}" Content="LIBRARY TOOLS"/>
+     <Button Style="{StaticResource SidebarAction}" Tag="&#xE81C;" Content="Library activity…" Click="HistoryClick"/>
+     <Button Style="{StaticResource SidebarAction}" Tag="&#xE9D9;" Content="Library health check…" Click="HealthClick"/>
+     <Button x:Name="MoreTools" Style="{StaticResource SidebarAction}" Tag="&#xE712;" Content="More tools  ▾" Click="OpenSidebarMenu">
+      <Button.ContextMenu><ContextMenu>
+       <MenuItem Header="Refresh status" Click="RefreshClick" InputGestureText="F5"/><Separator/>
+       <MenuItem Header="Import folder…" Click="FolderClick"/><MenuItem Header="Migrate old cache…" Click="MigrateClick"/>
+      </ContextMenu></Button.ContextMenu>
+     </Button>
     </StackPanel></ScrollViewer>
    </DockPanel>
   </Border>
-  <Grid Grid.Column="1">
+  <GridSplitter x:Name="SidebarDivider" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ShowsPreview="False"
+                Cursor="SizeWE" KeyboardIncrement="8" Focusable="True" AutomationProperties.Name="Resize sidebar"
+                ToolTip="Drag to resize the sidebar. Use Left and Right when focused." DragCompleted="SidebarDragCompleted">
+   <GridSplitter.Template><ControlTemplate TargetType="GridSplitter">
+    <Grid Background="Transparent" SnapsToDevicePixels="True">
+     <Border x:Name="Line" Width="1" HorizontalAlignment="Center" Background="{DynamicResource Rule}"/>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Width" Value="3"/><Setter TargetName="Line" Property="Background" Value="{DynamicResource Accent}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Line" Property="Background" Value="{DynamicResource Accent}"/></Trigger>
+     <Trigger Property="IsDragging" Value="True"><Setter TargetName="Line" Property="Width" Value="3"/><Setter TargetName="Line" Property="Background" Value="{DynamicResource Accent}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></GridSplitter.Template>
+  </GridSplitter>
+  <Grid Grid.Column="2">
    <Grid.RowDefinitions><RowDefinition Height="160"/><RowDefinition Height="Auto"/><RowDefinition Height="1.4*" MinHeight="112"/><RowDefinition Height="6"/><RowDefinition Height="0.9*" MinHeight="137"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <Border ClipToBounds="True"><Border.Background><ImageBrush ImageSource="Assets/expedition.jpg" Viewbox="0,0.15,1,0.70" Stretch="UniformToFill" AlignmentY="Center"/></Border.Background>
     <Grid><Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#ED09090A" Offset="0"/><GradientStop Color="#8309090A" Offset=".45"/><GradientStop Color="#0009090A" Offset=".76"/></LinearGradientBrush></Grid.Background>
@@ -99,8 +198,8 @@
    <GridSplitter Grid.Row="3" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" ToolTip="Drag to resize the inspector"/>
    <Border x:Name="InspectorPane" Grid.Row="4" Margin="16,0" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Rule}" BorderThickness="1" CornerRadius="6" Padding="11,6">
     <DockPanel>
-     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4"><StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="EnableButton" Content="Enable" Tag="enable" Click="ActionClick"/><Button x:Name="DisableButton" Content="Disable" Tag="disable" Click="ActionClick"/><Button Content="Organize…" Click="OrganizeSelected" ToolTip="Edit tags and favorites for selected mods"/><Button x:Name="MoreButton" Content="More  ▾" Click="MoreClick"><Button.ContextMenu><ContextMenu>
-      <MenuItem Header="Make this mod win…" Click="WinCurrent"/><MenuItem Header="Higher priority" Tag="higher" Click="ActionClick"/><MenuItem Header="Lower priority" Tag="lower" Click="ActionClick"/><Separator/><MenuItem Header="Adopt matching files…" Tag="adopt" Click="ActionClick"/><MenuItem Header="Rename…" Tag="rename" Click="ActionClick"/><MenuItem Header="Replace archive…" Tag="replace" Click="ActionClick"/><MenuItem Header="Remove from library…" Tag="remove" Click="ActionClick"/>
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4"><StackPanel x:Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="EnableButton" Content="Enable" Tag="enable" Click="ActionClick"/><Button x:Name="DisableButton" Content="Disable" Tag="disable" Click="ActionClick"/><Button Content="Organize…" Click="OrganizeSelected" ToolTip="Edit tags, favorites and variant groups"/><Button x:Name="MoreButton" Content="More  ▾" Click="OpenSidebarMenu"><Button.ContextMenu><ContextMenu>
+      <MenuItem Header="Make this mod win…" Click="WinCurrent"/><MenuItem Header="Higher priority" Tag="higher" Click="ActionClick"/><MenuItem Header="Lower priority" Tag="lower" Click="ActionClick"/><Separator/><MenuItem Header="Adopt matching files…" Tag="adopt" Click="ActionClick"/><MenuItem Header="Notes and screenshot…" Click="EditNotes"/><MenuItem Header="Rename…" Tag="rename" Click="ActionClick"/><MenuItem Header="Replace archive…" Tag="replace" Click="ActionClick"/><MenuItem Header="Remove from library…" Tag="remove" Click="ActionClick"/>
       <MenuItem Header="Uninstall and recycle archive…" Tag="recycle" Click="ActionClick"/>
      </ContextMenu></Button.ContextMenu></Button></StackPanel><TextBlock x:Name="DetailTitle" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="2,0,8,0"/></DockPanel>
      <Grid x:Name="SingleTools"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width=".9*"/></Grid.ColumnDefinitions>
@@ -108,7 +207,7 @@
        <DockPanel DockPanel.Dock="Top"><CheckBox x:Name="ConflictsOnly" DockPanel.Dock="Right" Content="Conflicts only" Click="FilterTree" ToolTip="Show shared paths and files that differ on disk"/><TextBlock Text="Archive files" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="2,2,0,5"/></DockPanel>
        <TreeView x:Name="FilesTree" Background="Transparent" BorderThickness="0" ItemTemplate="{StaticResource PackageTreeNode}" SelectedItemChanged="FileSelected" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"><TreeView.ItemContainerStyle><Style TargetType="TreeViewItem"><Setter Property="IsExpanded" Value="{Binding Expand,Mode=TwoWay}"/></Style></TreeView.ItemContainerStyle></TreeView>
       </DockPanel>
-      <DockPanel Grid.Column="2"><TextBlock DockPanel.Dock="Top" Text="Details" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="2,2,0,5"/><TextBox x:Name="DetailsBox" Foreground="{DynamicResource Ink}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="{DynamicResource Alternate}" BorderThickness="0" Padding="10,6"/></DockPanel>
+      <DockPanel Grid.Column="2"><TextBlock DockPanel.Dock="Top" Text="Details" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="2,2,0,5"/><Image x:Name="PreviewImage" DockPanel.Dock="Top" Height="68" Stretch="Uniform" Visibility="Collapsed" ToolTip="Personal screenshot"/><TextBox x:Name="DetailsBox" Foreground="{DynamicResource Ink}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="{DynamicResource Alternate}" BorderThickness="0" Padding="10,6"/></DockPanel>
       <DockPanel Grid.Column="4"><TextBlock x:Name="SharingTitle" DockPanel.Dock="Top" Text="Shared archives" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="2,2,0,5"/>
        <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="SharingList"><ItemsControl.ItemTemplate><DataTemplate>
         <DockPanel><Button DockPanel.Dock="Right" Padding="5,2" Content="Win…" ToolTip="Make this provider win the shared path(s)" Tag="{Binding Id}" Click="WinShared"/>
@@ -117,10 +216,10 @@
      </Grid>
     </DockPanel>
    </Border>
-   <DockPanel Grid.Row="5" Margin="18,5"><Button x:Name="CancelButton" Content="Cancel import" Click="CancelClick" DockPanel.Dock="Right" Visibility="Collapsed"/><Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo" Click="UndoClick" Visibility="Collapsed"/>
+   <DockPanel Grid.Row="5" Margin="18,5"><Button x:Name="CancelButton" Content="Cancel operation" Click="CancelClick" DockPanel.Dock="Right" Visibility="Collapsed"/><Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo" Click="UndoClick" Visibility="Collapsed"/>
     <Button x:Name="CacheHint" DockPanel.Dock="Right" Click="ReviewCache" Visibility="Collapsed"/>
     <Button x:Name="ChangedHint" DockPanel.Dock="Right" Visibility="Collapsed" Content="Game files changed · Refresh" Click="RefreshClick"/><ProgressBar x:Name="BusyBar" DockPanel.Dock="Right" Width="65" Height="3" Foreground="{DynamicResource Accent}" IsIndeterminate="True" Visibility="Collapsed"/><TextBlock x:Name="StatusText" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DockPanel>
   </Grid>
-  <Border x:Name="DropOverlay" Grid.ColumnSpan="2" IsHitTestVisible="False" Visibility="Collapsed" Margin="12" Background="#F2141012" BorderBrush="#BE1938" BorderThickness="2" CornerRadius="10"><StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="↓" FontSize="45" Foreground="#FF6378" HorizontalAlignment="Center"/><TextBlock x:Name="DropLabel" FontFamily="Georgia" FontSize="27" Foreground="White" HorizontalAlignment="Center"/><TextBlock Text="Release to review" Foreground="#EAE9EB" HorizontalAlignment="Center" Margin="0,8"/></StackPanel></Border>
- </Grid>
+  <Border x:Name="DropOverlay" Grid.ColumnSpan="3" IsHitTestVisible="False" Visibility="Collapsed" Margin="12" Background="#F2141012" BorderBrush="#BE1938" BorderThickness="2" CornerRadius="10"><StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="↓" FontSize="45" Foreground="#FF6378" HorizontalAlignment="Center"/><TextBlock x:Name="DropLabel" FontFamily="Georgia" FontSize="27" Foreground="White" HorizontalAlignment="Center"/><TextBlock Text="Release to review" Foreground="#EAE9EB" HorizontalAlignment="Center" Margin="0,8"/></StackPanel></Border>
+ </local:SidebarLayoutGrid>
 </Window>

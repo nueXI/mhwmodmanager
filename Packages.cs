@@ -53,6 +53,9 @@ internal static class Paths
 internal record Payload(string Path, string Hash, long Size);
 internal class Mod
 {
+    public string Family { get; set; } = "";
+    public string Notes { get; set; } = "";
+    public string? PreviewHash { get; set; }
     public List<string> Tags { get; set; } = [];
     public bool Favorite { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");

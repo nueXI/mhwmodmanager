@@ -101,6 +101,7 @@ internal static class Checks
         }
         window.Close();
         WorkflowChecks.Run(Path.Combine(root, "workflow"));
+        LibraryToolsChecks.Run(Path.Combine(root, "library-tools"));
         var variantState = restored.Copy();
         var variant = restored.Copy().Mods.Single();
         variant.Id = Guid.NewGuid().ToString("N");

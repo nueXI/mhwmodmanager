@@ -38,11 +38,27 @@ internal sealed class Row(Mod package, int rank, string status, int matches, boo
     public string Files => $"{Package.Active.Count} / {Package.Count}";
 }
 internal record FilterLabel(string Label, int Count);
+public sealed class SidebarLayoutGrid : Grid
+{
+    protected override Size MeasureOverride(Size available)
+    {
+        // Constrain the sidebar before measuring children, even when the saved width
+        // and the library's minimum width exceed the current client area.
+        if (double.IsFinite(available.Width) && ColumnDefinitions.Count == 3)
+        {
+            var sidebar = ColumnDefinitions[0];
+            sidebar.MaxWidth = Math.Max(sidebar.MinWidth,
+                available.Width - ColumnDefinitions[1].Width.Value - ColumnDefinitions[2].MinWidth);
+        }
+        return base.MeasureOverride(available);
+    }
+}
+
 public partial class MainWindow : Window
 {
     readonly Library lib;
     readonly string preferencesPath;
-    record Preferences(bool Dark = true, bool IgnoreRoot = false, string Sort = "Added", bool Descending = true, int Layout = 0);
+    record Preferences(bool Dark = true, bool IgnoreRoot = false, string Sort = "Added", bool Descending = true, int Layout = 0, double SidebarWidth = 190);
     string filter = "All";
     string? feedback;
     string? focusAfterRun;
@@ -62,6 +78,9 @@ public partial class MainWindow : Window
             try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(preferencesPath)) ?? new(); } catch (JsonException) { }
         ThemeMode = prefs.Dark ? ThemeMode.Dark : ThemeMode.Light;
         InitializeComponent();
+        SidebarColumn.Width = new GridLength(double.IsFinite(prefs.SidebarWidth) && prefs.SidebarWidth >= SidebarColumn.MinWidth
+            ? prefs.SidebarWidth : 190);
+        SidebarDivider.AddHandler(Keyboard.KeyDownEvent, new KeyEventHandler(SidebarKeyDown), handledEventsToo: true);
         Width = Math.Min(Width, Math.Max(MinWidth, SystemParameters.WorkArea.Width - 16));
         Height = Math.Min(Height, Math.Max(MinHeight, SystemParameters.WorkArea.Height - 16));
         Palette();
@@ -113,6 +132,7 @@ public partial class MainWindow : Window
         var rows = all.Where(r => (filter == "All" || r.Status == filter || (filter == "Favorites" && r.Package.Favorite)) &&
             (tag == null || r.Package.Tags.Contains(tag,Paths.CI)) &&
             (r.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || r.Category.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            r.Package.Family.Contains(query,StringComparison.OrdinalIgnoreCase) || r.Package.Notes.Contains(query,StringComparison.OrdinalIgnoreCase) ||
             r.FileHits.Count != 0 || r.Package.Tags.Any(t => t.Contains(query,StringComparison.OrdinalIgnoreCase)) || Path.GetFileName(r.Package.Source).Contains(query, StringComparison.OrdinalIgnoreCase))).ToList();
         LibraryHeading.Text = filter == "All" ? "Mod library" : filter;
         LegacySnapshot.Visibility = File.Exists(Path.Combine(lib.Root, "Legacy", "mods.db")) ? Visibility.Visible : Visibility.Collapsed;
@@ -157,6 +177,7 @@ public partial class MainWindow : Window
             ConflictsOnly.IsChecked != true && matched == null ? null : f => (matched == null || matched.Contains(f.Path)) && (ConflictsOnly.IsChecked != true || lib.Shared(f.Path) ||
                 (lib.State.Disk.GetValueOrDefault(f.Path)?.Hash is string hash && hash != f.Hash)), fileChecks);
         FilesTree.ItemsSource = tree == null ? null : new[] { tree };
+        ShowPreview(row?.Package);
         FileInfoText(row?.Package, null);
     }
     void FileInfoText(Mod? mod, FileNode? node)
@@ -169,6 +190,8 @@ public partial class MainWindow : Window
         var row = ModsGrid.SelectedItem as Row;
         var context = row?.FileHits.Count > 0 && file == null ? string.Join("\n",row.FileHits.Take(5).Select(h => h.Path + " · active owner: " + h.Owner)) + "\n\n" : "";
         if (mod.Tags.Count > 0) context += "Tags · " + string.Join(", ",mod.Tags) + "\n";
+        if (mod.Family.Length > 0) context += "Variant group · " + mod.Family + "\n";
+        if (mod.Notes.Length > 0) context += mod.Notes + "\n\n";
         var text = context + $"{mod.Source}\n{Inventory.Size(mod.ArchiveSize ?? 0)}    ·    {mod.Count:N0} package files    ·    {mod.Active.Count:N0} active";
         text += "\nAdded   " + (mod.AddedAt?.ToLocalTime().ToString("g") ?? "Unknown") + (mod.AddedFromCache ? "   (legacy cache date)" : "");
         text += "\nLast installed   " + (mod.LastInstalledAt?.ToLocalTime().ToString("g") ?? "No recorded install time");
@@ -219,7 +242,7 @@ public partial class MainWindow : Window
     }
     void ClearFilters(object sender, RoutedEventArgs e) { feedback = null; selectedTag = null; TagFilter.Content = "All tags  ▾"; AllNav.IsChecked = true; SearchBox.Clear(); Refresh(); }
     void Reveal(string id) { selectedTag = null; TagFilter.Content = "All tags  ▾"; AllNav.IsChecked = true; SearchBox.Clear(); focusAfterRun = id; Refresh(id); ModsGrid.ScrollIntoView(ModsGrid.SelectedItem); }
-    void MoreClick(object sender, RoutedEventArgs e)
+    void OpenSidebarMenu(object sender, RoutedEventArgs e)
     {
         var button = (Button)sender;
         button.ContextMenu.PlacementTarget = button;
@@ -236,6 +259,24 @@ public partial class MainWindow : Window
         else return;
         e.Handled = true;
     }
+    void SidebarDragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        if (!e.Canceled) SaveSidebarWidth();
+    }
+
+    void SidebarKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Left or Key.Right) SaveSidebarWidth();
+    }
+
+    void SaveSidebarWidth()
+    {
+        var width = SidebarColumn.Width.Value;
+        if (width == prefs.SidebarWidth) return;
+        prefs = prefs with { SidebarWidth = width };
+        SavePreferences();
+    }
+
     void SavePreferences()
     {
         try
@@ -310,6 +351,8 @@ public partial class MainWindow : Window
             var next = lib.Copy();
             var notes = await Task.Run(() => snapshot == null ? Loadouts.Restore(filename!, next) : Loadouts.Restore(snapshot,next));
             var changes = await Task.Run(() => lib.ReviewSelections(next));
+            foreach (var group in next.Mods.Where(m => m.Family.Length > 0 && m.Active.Count > 0).GroupBy(m => m.Family,Paths.CI).Where(g => g.Count() > 1))
+                notes.Add("Saved loadout enables multiple variants in " + group.Key + ": " + string.Join(", ",group.Select(m=>m.Name)));
             var ranks = lib.State.Mods.Select((m,i) => (m.Id,i)).ToDictionary(x => x.Id,x => x.i);
             notes.AddRange(next.Mods.Select((m,i) => (m,i)).Where(x => ranks[x.m.Id] != x.i)
                 .Select(x => $"{x.m.Name} · priority {ranks[x.m.Id]+1} → {x.i+1}"));
@@ -337,7 +380,7 @@ public partial class MainWindow : Window
     {
         cancellation?.Cancel(); CancelButton.IsEnabled = false; StatusText.Text = "Finishing the current file…";
     }
-    async Task Run(Func<Task> action, bool cancellable = false)
+    async Task Run(Func<Task> action, bool cancellable = false, bool cleanCancelledImport = true)
     {
         if (busy) return;
         busy = true; feedback = null; focusAfterRun = null;
@@ -349,7 +392,7 @@ public partial class MainWindow : Window
         CancelButton.Visibility = cancellable ? Visibility.Visible : Visibility.Collapsed;
         try { await action(); }
         catch (OperationCanceledException) when (source?.IsCancellationRequested == true)
-        { await Task.Run(() => lib.Compact()); feedback = "Import cancelled. Previously added packages are in your library."; }
+        { if (cleanCancelledImport) await Task.Run(() => lib.Compact()); feedback = "Operation cancelled. Previously saved changes are in your library."; }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "MHW Mod Manager", MessageBoxButton.OK, MessageBoxImage.Warning); }
         finally
         {
@@ -366,7 +409,10 @@ public partial class MainWindow : Window
     void LaunchClick(object sender, RoutedEventArgs e) => _ = Run(() =>
     {
         if (GameReady())
+        {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(UEManager.Core.Stores.SteamLibrary.LaunchUri("582010")) { UseShellExecute = true });
+            lib.BookmarkLaunch();
+        }
         return Task.CompletedTask;
     });
     bool GameReady()
@@ -459,6 +505,20 @@ public partial class MainWindow : Window
                         else outcomes.Add(duplicate.Name + " · already in library");
                         Reveal(duplicate.Id);
                         continue;
+                    }
+                    if (archiveStamp != null && lib.RelatedVersions(m) is { Count: > 0 } related)
+                    {
+                        var versions = new ComboBox { VerticalAlignment=VerticalAlignment.Top };
+                        versions.Items.Add("Add as a separate mod");
+                        foreach (var v in related) versions.Items.Add("Compare with " + v.Name + " · " + Path.GetFileName(v.Source));
+                        versions.SelectedIndex = 0;
+                        if (!Dialog("Add or update · " + m.Name,versions,"Continue")) continue;
+                        if (versions.SelectedIndex > 0)
+                        {
+                            var old = related[versions.SelectedIndex-1];
+                            if (await ReviewReplacement(old,m,archiveStamp,choices.Count==1)) outcomes.Add(old.Name + " · archive replaced");
+                            continue;
+                        }
                     }
                     var notes = new List<string>();
                     await Task.Run(() => lib.Match([m], notes, _ => { }, ImportToken));
@@ -562,11 +622,13 @@ public partial class MainWindow : Window
                     var chosen = tree?.Selected().Select(f => f.Path).ToArray() ?? [];
                     if (chosen.Length == 0) { MessageBox.Show(this, "Check one or more files or folders in the package tree.", "Package files"); return; }
                     Inventory.Select(mod, chosen, action == "installFiles", prefs.IgnoreRoot);
+                    if (action == "installFiles" && chosen.Intersect(Inventory.EligiblePaths(mod,prefs.IgnoreRoot),Paths.CI).Any()) Library.DeactivateAlternatives(next,mod);
                     if (action == "uninstallFiles") removeMatching = await Task.Run(() => lib.MatchingUnowned(mod, chosen));
                     break;
                 case "enable":
+                    Library.SelectVariant(next,mod,prefs.IgnoreRoot); break;
                 case "disable":
-                    Inventory.Select(mod, mod.Files.Select(f => f.Path), action == "enable", prefs.IgnoreRoot); break;
+                    Inventory.Select(mod, mod.Files.Select(f => f.Path), false, prefs.IgnoreRoot); break;
                 case "higher": if (i == next.Mods.Count - 1) return; next.Mods.RemoveAt(i); next.Mods.Insert(i + 1, mod); break;
                 case "lower": if (i == 0) return; next.Mods.RemoveAt(i); next.Mods.Insert(i - 1, mod); break;
                 case "remove": next.Mods.RemoveAt(i); next.Imports.Remove(mod.Source); break;
@@ -576,12 +638,19 @@ public partial class MainWindow : Window
                     mod.Name = input.Text.Trim(); lib.Save(next); return;
                 case "replace":
                     var files = Files(false); if (files.Length == 0) return;
-                    var picked = Choose(await Task.Run(() => lib.Inspect(files[0]))); if (picked == null) return;
-                    var selected = mod.Active.ToHashSet(Paths.CI);
-                    picked.Active = picked.Files.Where(f => mod.Status == "On" || selected.Contains(f.Path)).Select(f => f.Path).ToList();
-                    picked.Id = mod.Id; picked.Name = mod.Name; picked.Tags = mod.Tags; picked.Favorite = mod.Favorite; next.Mods[i] = picked; next.Imports.Remove(mod.Source); break;
+                    var stampBefore = Library.Stamp(files[0]);
+                    var created = new HashSet<string>();
+                    try
+                    {
+                        var options = await Task.Run(() => lib.Inspect(files[0],created:created));
+                        var picked = Choose(options);
+                        if (picked != null) await ReviewReplacement(mod,picked,stampBefore,options.Count == 1);
+                    }
+                    finally { await Task.Run(() => lib.Compact(created)); }
+                    return;
             }
             var changes = await Task.Run(() => lib.Preview(next));
+            if (action is ("enable" or "installFiles") && mod.Family.Length > 0) changes = await Task.Run(() => lib.ReviewSelections(next));
             changes.AddRange(removeMatching.Select(f => new Impact(f.Path, "Remove matching unmanaged file")));
             if (action is "installFiles" or "uninstallFiles")
             {
@@ -601,7 +670,7 @@ public partial class MainWindow : Window
             var label = verb + " · " + mod.Name;
             if (!ReviewDeployment("Review changes", label, changes, "Apply")) return;
             StatusText.Text = "Applying changes…";
-            await Task.Run(() => lib.Apply(next, removeMatching, action is "remove" or "replace" ? null : label));
+            await Task.Run(() => lib.Apply(next, removeMatching, action == "remove" ? null : label, activityLabel:label));
             if (action is "remove" or "replace") await Task.Run(() => lib.Compact());
             Refresh(mod.Id);
         });

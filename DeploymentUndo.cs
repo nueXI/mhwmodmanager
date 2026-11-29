@@ -59,6 +59,7 @@ internal sealed partial class Library
                 File.Copy(Vault.Blob(actual), backup);
             }
         }
+        RecordEvent(next,"Undid " + undo.Label,review.Changes.Select(c => c.Path));
         var transaction = new Transaction(State.Game, next.Revision, review.Changes);
         Write(Journal, transaction);
         try

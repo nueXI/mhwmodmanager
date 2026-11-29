@@ -6,6 +6,8 @@ namespace Mhw;
 
 internal class LibraryState
 {
+    public List<LibraryEvent> History { get; set; } = [];
+    public DateTimeOffset? LastLaunch { get; set; }
     public List<PinnedLoadout> Pins { get; set; } = [];
     public LoadoutIdentity? CurrentLoadout { get; set; }
     public string? CacheFolder { get; set; }
@@ -127,6 +129,7 @@ internal sealed partial class Library : IDisposable
         return files.SelectMany(f => providers![f.Path]).Where(m => m.Id != mod.Id)
             .DistinctBy(m => m.Id).OrderBy(m => m.Name, Paths.CI).ToArray();
     }
+    public bool HasProvider(string path) { EnsureProviders(); return providers!.Contains(path); }
     public bool Shared(string path)
     {
         EnsureProviders();
@@ -257,12 +260,15 @@ internal sealed partial class Library : IDisposable
         }
         foreach (var kv in result.Stamps) next.Imports[kv.Key] = kv.Value;
         Inventory.Scan(next, result.Mods.SelectMany(m => m.Files));
+        if (result.Mods.Count != 0) RecordEvent(next,"Added to library",result.Mods.Select(m => m.Name));
         Save(next);
     }
     public int Compact(ISet<string>? candidates = null)
     {
         Recover();
         var retained = State.Mods.SelectMany(m => m.Files).Select(f => f.Hash).ToHashSet();
+        foreach (var m in State.Mods)
+            if (m.PreviewHash != null) retained.Add(m.PreviewHash);
         foreach (var original in State.Originals.Values)
             if (original != null) retained.Add(original);
         if (State.Undo is { } undo)
@@ -338,10 +344,11 @@ internal sealed partial class Library : IDisposable
         var next = Copy();
         next.Mods.RemoveAll(m => m.Id == id);
         next.Imports.Remove(mod.Source);
+        RecordEvent(next,"Recycled archive · " + mod.Name,[mod.Source]);
         ArchiveRecycleBin.Send(mod.Source);
         Save(next);
     }
-    public void Apply(LibraryState next, IReadOnlyList<Payload>? removeMatching = null, string? undoLabel = null)
+    public void Apply(LibraryState next, IReadOnlyList<Payload>? removeMatching = null, string? undoLabel = null, string? activityLabel = null)
     {
         Recover();
         if (!File.Exists(Path.Combine(State.Game, "MonsterHunterWorld.exe")))
@@ -400,6 +407,29 @@ internal sealed partial class Library : IDisposable
         next.Undo = undoLabel == null ? null : new(undoLabel,
             State.Mods.Select(m => new PriorSelection(m.Id, m.Active, m.LastInstalledAt)).ToList(),
             State.Originals, edits, State.CurrentLoadout);
+        var log = new List<string>();
+        foreach (var prior in State.Mods)
+        {
+            if (!next.Mods.Any(m=>m.Id==prior.Id)) log.Add("Removed entry · " + prior.Name);
+        }
+        foreach (var mod in next.Mods)
+        {
+            if (priorMods.TryGetValue(mod.Id,out var prior) && !Paths.CI.Equals(prior.Source,mod.Source))
+                log.Add(Path.GetFileName(prior.Source) + " → " + Path.GetFileName(mod.Source));
+        }
+        foreach (var path in before.Keys.Union(after.Keys,Paths.CI))
+        {
+            var had = before.TryGetValue(path,out var old);
+            var has = after.TryGetValue(path,out var current);
+            if (had && has && old.Mod.Id == current.Mod.Id && old.File.Hash == current.File.Hash) continue;
+            log.Add(path + " · " + (had ? old.Mod.Name : "Unmanaged") + " → " + (has ? current.Mod.Name : "Unmanaged"));
+        }
+        if (removeMatching != null) log.AddRange(removeMatching.Select(f => "Removed matching file · " + f.Path));
+        foreach (var m in next.Mods)
+            if (priorMods.TryGetValue(m.Id,out var prior) && !m.Active.SequenceEqual(prior.Active,Paths.CI))
+                log.Add(m.Name + $" · {prior.Active.Count} → {m.Active.Count} selected");
+        if (activityLabel != null || undoLabel != null || log.Count > 0)
+            RecordEvent(next,activityLabel ?? undoLabel ?? "Deployment",log);
         var txn = new Transaction(State.Game, run, edits);
         Write(Journal, txn);
         try
