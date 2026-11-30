@@ -13,7 +13,7 @@ $files=@('MHWModManager.exe','MHWModManager.dll','MHWModManager.runtimeconfig.js
 $written=@()
 $keepRecovery=$false
 try {
-    dotnet publish (Join-Path $PSScriptRoot 'MHWModManager.csproj') -c Release --artifacts-path (Join-Path $stage 'artifacts') -o $release -p:UseSharedCompilation=false
+    dotnet publish (Join-Path $PSScriptRoot 'MHWModManager.csproj') -c Release -r win-x64 --no-self-contained --artifacts-path (Join-Path $stage 'artifacts') -o $release -p:UseSharedCompilation=false
     if($LASTEXITCODE -ne 0){throw 'Release build failed.'}
     $test=Join-Path $stage 'tests'
     dotnet (Join-Path $release 'MHWModManager.dll') --self-test $test

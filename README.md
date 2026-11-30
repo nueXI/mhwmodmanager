@@ -4,6 +4,12 @@ A local Windows mod manager for **Monster Hunter: World**. Import an archive, se
 
 ## Install or update
 
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/nueXI/mhwmodmanager/releases) and install the [x64 .NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Extract the ZIP to a writable folder outside the game directory and run `MHWModManager.exe`. To update, close the manager and extract the new ZIP over the existing installation. Keep your `Data` folder and archive cache.
+
+To verify a download, run `Get-FileHash .\MHWModManager-v1.0.0-win-x64.zip` in PowerShell (use the downloaded filename). Compare the SHA-256 value with the accompanying `.sha256` file.
+
+### Build from source
+
 Use 64-bit Windows with the .NET 10 SDK and PowerShell 7 to build from source. A PC running the published app needs the x64 .NET 10 **Desktop Runtime**.
 
 Close the manager, open PowerShell in the repository, and run:
@@ -59,6 +65,14 @@ $scratch = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToStri
 dotnet run --project .\MHWModManager.csproj -- --self-test $scratch
 Test-Path (Join-Path $scratch 'passed.txt')
 ```
+
+## Prepare a release
+
+1. Set `Version` in `MHWModManager.csproj`, then run `pwsh -File .\Package.ps1`. The verified Windows x64 ZIP and its SHA-256 checksum are written to `artifacts/release/`.
+2. Commit the version on `main`. Create an annotated tag matching the project version (for example, `git tag -a v1.0.0 -m "MHW Mod Manager v1.0.0"`) and push it with `git push origin v1.0.0`.
+3. GitHub Actions tests the extracted executable and opens a draft release with both files attached. Review the notes and choose **Publish release** to make the download available.
+
+Pull requests and pushes to `main` run the same Windows package checks.
 
 ## Credits and license
 
