@@ -74,6 +74,8 @@ Test-Path (Join-Path $scratch 'passed.txt')
 
 Pull requests and pushes to `main` run the same Windows package checks.
 
+To prepare a draft for an existing tag, open **Actions → Windows build and release → Run workflow**, select `main`, and enter the tag. The workflow checks out the tagged source and verifies that its project version matches.
+
 ## Credits and license
 
 This is a modified project based on UE MM by KintaroModding and contributors. See the [upstream project](https://github.com/KintaroModding/uemodmanager), [license](LICENSE), [additional terms](NOTICE.md), and [contributor credits](CONTRIBUTORS.md).

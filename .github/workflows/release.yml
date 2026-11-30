@@ -1,6 +1,12 @@
 name: Windows build and release
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for example v1.0.0)
+        required: true
+        type: string
   pull_request:
     branches: [main]
   push:
@@ -15,22 +21,32 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
+      - name: Validate requested release tag
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ($env:TAG -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'Expected vMAJOR.MINOR.PATCH.' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
       - name: Build, package and test extracted executable
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            ./Package.ps1 -Tag $env:GITHUB_REF_NAME
+          if ($env:RELEASE_TAG) {
+            ./Package.ps1 -Tag $env:RELEASE_TAG
           } else {
             ./Package.ps1
           }
       - name: Store verified release files
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-release
@@ -39,7 +55,7 @@ jobs:
           retention-days: 7
 
   draft:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -54,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           archive="MHWModManager-${TAG}-win-x64.zip"
           sha256sum --check "$archive.sha256"
