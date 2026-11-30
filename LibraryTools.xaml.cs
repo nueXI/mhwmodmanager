@@ -81,7 +81,7 @@ public partial class MainWindow
             if (picker.ShowDialog(this) != true) continue;
             try { await Task.Run(() => lib.Relink(finding.ModId,picker.FileName,ImportToken)); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-            { MessageBox.Show(this,ex.Message,"Could not relink archive"); continue; }
+            { Notice(ex.Message,"Could not relink archive"); continue; }
             findings.RemoveAll(f => f.Kind == "Missing source" && Paths.CI.Equals(f.Path,finding.Path));
             feedback = "Verified and relinked " + Path.GetFileName(picker.FileName);
         }
@@ -135,7 +135,7 @@ public partial class MainWindow
                 var picker = new OpenFileDialog { Filter = "Screenshots|*.png;*.jpg;*.jpeg;*.bmp",Title="Choose a mod screenshot" };
                 if (picker.ShowDialog(Window.GetWindow(attach)) != true) return;
                 try { preview.Source=ReadPreview(picker.FileName,1280); changed=true; }
-                catch (Exception ex) { MessageBox.Show(Window.GetWindow(attach),ex.Message,"Could not read screenshot"); }
+                catch (Exception ex) { Notice(ex.Message,"Could not read screenshot",Window.GetWindow(attach)); }
             };
             clear.Click += (_,_) => { preview.Source=null; changed=true; };
             if (Dialog("Notes and screenshot · " + mod.Name,panel,"Save"))

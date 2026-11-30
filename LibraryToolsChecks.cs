@@ -107,16 +107,51 @@ internal static class LibraryToolsChecks
         window.Dispatcher.Invoke(() => { },System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         window.ModsGrid.SelectedItem = window.ModsGrid.Items.OfType<Row>().Single(r=>r.Package.Id==id);
         Check(window.PreviewImage.Source!=null && window.DetailsBox.Text.Contains("Pairs with Glow"),"Inspector screenshot or notes");
+        var sample = reopened.State.Mods.Single(m => m.Id == id);
+        var disk = reopened.Copy();
+        disk.Disk[sample.Files[0].Path] = new(1, 1, "different");
+        window.FilesTree.ItemsSource = new[] { FileNode.Build(sample, disk, false) };
+        static System.Windows.Controls.TextBlock? FindAnnotation(System.Windows.DependencyObject parent)
+        {
+            if (parent is System.Windows.Controls.TextBlock { Text: "Contains differences" } label) return label;
+            for (int i=0; i<VisualTreeHelper.GetChildrenCount(parent); i++)
+                if (FindAnnotation(VisualTreeHelper.GetChild(parent,i)) is { } found) return found;
+            return null;
+        }
+        foreach (var dark in new[] { true, false, true })
+        {
+            window.DarkMode.IsChecked = dark;
+            window.UpdateLayout();
+            var annotation = FindAnnotation(window.FilesTree);
+            Check(annotation?.Foreground == window.FindResource("Muted") && annotation.Opacity == 1,
+                "Archive status contrast after theme switch");
+            var surface = (SolidColorBrush)window.FindResource("Panel");
+            Check(surface.IsFrozen && surface.Color.ToString() == (dark ? "#FF161618" : "#FFFFFFFF"),
+                "Shared dialog surface must keep its color when the owner is disabled");
+        }
         window.Width = 1250;
         window.UpdateLayout();
         var originalWidth = window.SidebarColumn.ActualWidth;
-        var divider = window.SidebarDivider;
-        divider.RaiseEvent(new System.Windows.Controls.Primitives.DragStartedEventArgs(0,0) { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragStartedEvent });
-        divider.RaiseEvent(new System.Windows.Controls.Primitives.DragDeltaEventArgs(120,0) { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragDeltaEvent });
-        window.UpdateLayout();
-        divider.RaiseEvent(new System.Windows.Controls.Primitives.DragCompletedEventArgs(120,0,false) { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragCompletedEvent });
+        static void Drag(System.Windows.Controls.GridSplitter divider, double distance)
+        {
+            divider.RaiseEvent(new System.Windows.Controls.Primitives.DragStartedEventArgs(0,0) { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragStartedEvent });
+            divider.RaiseEvent(new System.Windows.Controls.Primitives.DragDeltaEventArgs(distance,0) { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragDeltaEvent });
+            divider.UpdateLayout();
+            divider.RaiseEvent(new System.Windows.Controls.Primitives.DragCompletedEventArgs(distance,0,false) { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragCompletedEvent });
+        }
+        Drag(window.SidebarDivider,120);
         var savedWidth = window.SidebarColumn.ActualWidth;
         Check(Math.Abs(savedWidth-originalWidth-120)<1,"Sidebar drag");
+        var beforeArchive = window.ArchiveColumn.ActualWidth;
+        var beforeSharing = window.SharingColumn.ActualWidth;
+        Drag(window.ArchiveDivider,-40);
+        Check(Math.Abs(window.ArchiveColumn.ActualWidth-beforeArchive+40)<1 &&
+              Math.Abs(window.SharingColumn.ActualWidth-beforeSharing)<1,"Archive divider moved the wrong panes");
+        var savedArchive = window.ArchiveColumn.ActualWidth;
+        Drag(window.SharingDivider,-25);
+        var savedSharing = window.SharingColumn.ActualWidth;
+        Check(Math.Abs(savedSharing-beforeSharing-25)<1 &&
+              Math.Abs(window.ArchiveColumn.ActualWidth-savedArchive)<1,"Shared archive divider moved the wrong panes");
         window.Width=window.MinWidth;
         window.UpdateLayout();
         window.Dispatcher.Invoke(() => { },System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -127,6 +162,8 @@ internal static class LibraryToolsChecks
         restarted.Show();
         restarted.UpdateLayout();
         Check(Math.Abs(restarted.SidebarColumn.ActualWidth-savedWidth)<1,"Saved sidebar width after restart");
+        Check(Math.Abs(restarted.ArchiveColumn.ActualWidth-savedArchive)<1 &&
+              Math.Abs(restarted.SharingColumn.ActualWidth-savedSharing)<1,"Inspector proportions after resize and restart");
         restarted.Close();
     }
 }

@@ -57,8 +57,10 @@ public sealed class SidebarLayoutGrid : Grid
 public partial class MainWindow : Window
 {
     readonly Library lib;
+    readonly ResourceDictionary palette = new();
     readonly string preferencesPath;
-    record Preferences(bool Dark = true, bool IgnoreRoot = false, string Sort = "Added", bool Descending = true, int Layout = 0, double SidebarWidth = 190);
+    record PaneWidths(double Archive, double Details, double Sharing);
+    record Preferences(bool Dark = true, bool IgnoreRoot = false, string Sort = "Added", bool Descending = true, int Layout = 0, double SidebarWidth = 190, PaneWidths? Inspector = null);
     string filter = "All";
     string? feedback;
     string? focusAfterRun;
@@ -76,11 +78,17 @@ public partial class MainWindow : Window
         prefs = new();
         if (File.Exists(preferencesPath))
             try { prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllBytes(preferencesPath)) ?? new(); } catch (JsonException) { }
-        ThemeMode = prefs.Dark ? ThemeMode.Dark : ThemeMode.Light;
+        ApplyThemeMode();
         InitializeComponent();
+        Resources.MergedDictionaries.Add(palette);
         SidebarColumn.Width = new GridLength(double.IsFinite(prefs.SidebarWidth) && prefs.SidebarWidth >= SidebarColumn.MinWidth
             ? prefs.SidebarWidth : 190);
-        SidebarDivider.AddHandler(Keyboard.KeyDownEvent, new KeyEventHandler(SidebarKeyDown), handledEventsToo: true);
+        if (prefs.Inspector is { Archive: > 0 and <= 1, Details: > 0 and <= 1, Sharing: > 0 and <= 1 } panes)
+        {
+            ArchiveColumn.Width = new GridLength(panes.Archive, GridUnitType.Star);
+            DetailsColumn.Width = new GridLength(panes.Details, GridUnitType.Star);
+            SharingColumn.Width = new GridLength(panes.Sharing, GridUnitType.Star);
+        }
         Width = Math.Min(Width, Math.Max(MinWidth, SystemParameters.WorkArea.Width - 16));
         Height = Math.Min(Height, Math.Max(MinHeight, SystemParameters.WorkArea.Height - 16));
         Palette();
@@ -165,7 +173,7 @@ public partial class MainWindow : Window
         var row = ModsGrid.SelectedItem as Row;
         var count = ModsGrid.SelectedItems.Count;
         Actions.IsEnabled = row != null;
-        SingleTools.IsEnabled = count == 1;
+        ArchivePane.IsEnabled = DetailsPane.IsEnabled = SharingPane.IsEnabled = count == 1;
         FileActions.IsEnabled = count == 1;
         MoreButton.IsEnabled = count == 1;
         EnableButton.Content = count > 1 ? $"Enable {count}" : "Enable";
@@ -220,13 +228,21 @@ public partial class MainWindow : Window
                 if (p is TreeViewItem item) { item.IsSelected = true; break; }
         }
     }
+    void ApplyThemeMode()
+    {
+        ThemeMode = prefs.Dark ? ThemeMode.Dark : ThemeMode.Light;
+        if (Application.Current is { } app) app.ThemeMode = ThemeMode;
+    }
+
     void Palette()
     {
         var dark = prefs.Dark;
         void Brush(string key, string day, string night)
         {
             var color = (Color)ColorConverter.ConvertFromString(dark ? night : day);
-            Resources[key] = new SolidColorBrush(color);
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            palette[key] = brush;
         }
         Brush("MatchInk", "#176637", "#86DBA3"); Brush("DifferentInk", "#944509", "#FFAB61");
         Brush("Canvas", "#F2F2F3", "#0C0C0D"); Brush("Panel", "#FFFFFF", "#161618");
@@ -234,6 +250,13 @@ public partial class MainWindow : Window
         Brush("Muted", "#55545A", "#B9B8BD"); Brush("Rule", "#D6D5D8", "#39383C");
         Brush("Accent", "#AF1533", "#FF586E"); Brush("Wash", "#E9E9EB", "#262629");
         Brush("ActiveNav", "#F6DFE3", "#432128");
+        palette["TextControlBackgroundDisabled"] = palette["Alternate"];
+        palette["TextControlForegroundDisabled"] = palette["Muted"];
+        palette["TextControlBorderBrushDisabled"] = palette["Rule"];
+        FilesTree.Resources[SystemColors.HighlightBrushKey] = palette["ActiveNav"];
+        FilesTree.Resources[SystemColors.HighlightTextBrushKey] = palette["Ink"];
+        FilesTree.Resources[SystemColors.InactiveSelectionHighlightBrushKey] = palette["Wash"];
+        FilesTree.Resources[SystemColors.InactiveSelectionHighlightTextBrushKey] = palette["Ink"];
     }
     void FilterChanged(object sender, RoutedEventArgs e)
     {
@@ -259,21 +282,34 @@ public partial class MainWindow : Window
         else return;
         e.Handled = true;
     }
-    void SidebarDragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    void DividerDragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
     {
-        if (!e.Canceled) SaveSidebarWidth();
+        if (!e.Canceled) SaveDividerLayout(sender);
     }
 
-    void SidebarKeyDown(object sender, KeyEventArgs e)
+    void DividerKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Left or Key.Right) SaveSidebarWidth();
+        if (e.Key is Key.Left or Key.Right) SaveDividerLayout(sender);
     }
 
-    void SaveSidebarWidth()
+    void SaveDividerLayout(object divider)
     {
-        var width = SidebarColumn.Width.Value;
-        if (width == prefs.SidebarWidth) return;
-        prefs = prefs with { SidebarWidth = width };
+        if (divider == SidebarDivider)
+        {
+            var width = SidebarColumn.Width.Value;
+            if (width == prefs.SidebarWidth) return;
+            prefs = prefs with { SidebarWidth = width };
+        }
+        else
+        {
+            var archive = ArchiveColumn.Width.Value;
+            var details = DetailsColumn.Width.Value;
+            var sharing = SharingColumn.Width.Value;
+            var total = archive + details + sharing;
+            var panes = new PaneWidths(archive / total, details / total, sharing / total);
+            if (panes == prefs.Inspector) return;
+            prefs = prefs with { Inspector = panes };
+        }
         SavePreferences();
     }
 
@@ -310,7 +346,7 @@ public partial class MainWindow : Window
     void ThemeClick(object sender, RoutedEventArgs e)
     {
         prefs = prefs with { Dark = DarkMode.IsChecked == true };
-        ThemeMode = prefs.Dark ? ThemeMode.Dark : ThemeMode.Light;
+        ApplyThemeMode();
         Palette();
         SavePreferences();
     }
@@ -363,16 +399,16 @@ public partial class MainWindow : Window
         });
     void SearchChanged(object sender, TextChangedEventArgs e) { if (IsLoaded && !busy) Refresh(selectFirst: true); }
     void Selected(object sender, SelectionChangedEventArgs e) { if (IsLoaded && !refreshing) ShowDetails(); }
-    static string? Folder(string title, string? start = null)
+    string? Folder(string title, string? start = null)
     {
         var d = new OpenFolderDialog { Title = title };
         if (Directory.Exists(start)) d.InitialDirectory = start;
-        return d.ShowDialog() == true ? d.FolderName : null;
+        return d.ShowDialog(this) == true ? d.FolderName : null;
     }
-    static string[] Files(bool many)
+    string[] Files(bool many)
     {
         var d = new OpenFileDialog { Multiselect = many, Filter = "Mod archives|*.zip;*.rar;*.7z", Title = "Choose mod archive" };
-        return d.ShowDialog() == true ? d.FileNames : [];
+        return d.ShowDialog(this) == true ? d.FileNames : [];
     }
     CancellationTokenSource? cancellation;
     CancellationToken ImportToken => cancellation?.Token ?? CancellationToken.None;
@@ -393,7 +429,7 @@ public partial class MainWindow : Window
         try { await action(); }
         catch (OperationCanceledException) when (source?.IsCancellationRequested == true)
         { if (cleanCancelledImport) await Task.Run(() => lib.Compact()); feedback = "Operation cancelled. Previously saved changes are in your library."; }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "MHW Mod Manager", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { Notice(ex.Message, "MHW Mod Manager"); }
         finally
         {
             busy = false; cancellation = null; BusyBar.Visibility = CancelButton.Visibility = Visibility.Collapsed;
@@ -422,7 +458,7 @@ public partial class MainWindow : Window
         if (p == null) return false;
         lib.SetGame(p); return true;
     }
-    void AboutClick(object sender, RoutedEventArgs e) => MessageBox.Show(this, "MHW Mod Manager\nModified project based on UE MM by KintaroModding and contributors\nhttps://github.com/KintaroModding/uemodmanager\n\nLicense and contributor notices are beside the executable.\nEdited files are preserved under Data\\Recovered.", "About");
+    void AboutClick(object sender, RoutedEventArgs e) => Notice("MHW Mod Manager\nModified project based on UE MM by KintaroModding and contributors\nhttps://github.com/KintaroModding/uemodmanager\n\nLicense and contributor notices are beside the executable.\nEdited files are preserved under Data\\Recovered.", "About");
     void ImportClick(object sender, RoutedEventArgs e) => _ = Import(Files(true));
     void FolderClick(object sender, RoutedEventArgs e) { var p = Folder("Choose an unpacked mod folder or legacy cache"); if (p != null) _ = HandleInputs([p]); }
     string[]? dragFiles;
@@ -613,14 +649,14 @@ public partial class MainWindow : Window
                     var reviewNotes = new List<string>();
                     await Task.Run(() => lib.Match([mod], reviewNotes, _ => { }));
                     var newlyMatched = mod.Active.Skip(priorCount).ToList();
-                    if (newlyMatched.Count == 0) { MessageBox.Show(this, "There are no additional unowned files matching this package.", "Adopt matches"); return; }
+                    if (newlyMatched.Count == 0) { Notice("There are no additional unowned files matching this package.", "Adopt matches"); return; }
                     if (!Review("Adopt matching files", $"Assign {newlyMatched.Count} existing files to {mod.Name}? Disabling the mod will remove its adopted files.", string.Join("\n", newlyMatched), "Adopt")) return;
                     foreach (var path in newlyMatched) next.Originals.TryAdd(path, null);
                     lib.Save(next); return;
                 case "installFiles":
                 case "uninstallFiles":
                     var chosen = tree?.Selected().Select(f => f.Path).ToArray() ?? [];
-                    if (chosen.Length == 0) { MessageBox.Show(this, "Check one or more files or folders in the package tree.", "Package files"); return; }
+                    if (chosen.Length == 0) { Notice("Check one or more files or folders in the package tree.", "Package files"); return; }
                     Inventory.Select(mod, chosen, action == "installFiles", prefs.IgnoreRoot);
                     if (action == "installFiles" && chosen.Intersect(Inventory.EligiblePaths(mod,prefs.IgnoreRoot),Paths.CI).Any()) Library.DeactivateAlternatives(next,mod);
                     if (action == "uninstallFiles") removeMatching = await Task.Run(() => lib.MatchingUnowned(mod, chosen));
@@ -660,7 +696,7 @@ public partial class MainWindow : Window
                 foreach (var path in old.Except(updated, Paths.CI).Concat(updated.Except(old, Paths.CI)))
                     if (!shown.Contains(path))
                         changes.Add(new(path, "Update active selection only"));
-                if (changes.Count == 0) { MessageBox.Show(this, "The selected files already have the requested state, or belong to another active package.", "Package files"); return; }
+                if (changes.Count == 0) { Notice("The selected files already have the requested state, or belong to another active package.", "Package files"); return; }
             }
             var verb = action switch { "enable" => "Install", "disable" => "Uninstall", "higher" => "Raise priority",
                 "lower" => "Lower priority", "installFiles" => "Install selected files", "uninstallFiles" => "Uninstall selected files",
@@ -683,16 +719,31 @@ public partial class MainWindow : Window
         panel.Children.Add(new TextBox { Text = body, IsReadOnly = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto });
         return Dialog(title, panel, ok);
     }
-    bool Dialog(string title, UIElement content, string ok)
+    void Notice(string message, string title, Window? owner = null)
     {
-        var w = new Window { ThemeMode = ThemeMode, Title = title, Owner = this, Width = 700, Height = content is TextBox ? 160 : 450, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        var layout = new DockPanel { Margin = new Thickness(16) };
+        var body = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
+        Dialog(title, new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, "OK", notice: true, owner: owner);
+    }
+
+    bool Dialog(string title, UIElement content, string ok, bool notice = false, Window? owner = null)
+    {
+        var w = new Window { ThemeMode = ThemeMode, Title = title, Owner = owner ?? this, Width = notice ? 530 : 700, Height = notice ? 220 : content is TextBox ? 160 : 450, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        w.Resources.MergedDictionaries.Add(Resources.MergedDictionaries.First(d => d.Source?.OriginalString.EndsWith("ThemeControls.xaml", StringComparison.Ordinal) == true));
+        w.Resources.MergedDictionaries.Add(palette);
+        w.SetResourceReference(BackgroundProperty, "Panel");
+        w.SetResourceReference(ForegroundProperty, "Ink");
+        var layout = new DockPanel();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         var cancel = new Button { Content = "Cancel", Padding = new Thickness(12, 5, 12, 5), IsCancel = true };
         var accept = new Button { Content = ok, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0), IsDefault = true };
         accept.Click += (_, _) => w.DialogResult = true;
-        buttons.Children.Add(cancel); buttons.Children.Add(accept); DockPanel.SetDock(buttons, Dock.Bottom);
-        layout.Children.Add(buttons); layout.Children.Add(content); w.Content = layout;
+        if (!notice) buttons.Children.Add(cancel);
+        else accept.IsCancel = true;
+        buttons.Children.Add(accept); DockPanel.SetDock(buttons, Dock.Bottom);
+        layout.Children.Add(buttons); layout.Children.Add(content);
+        var surface = new Border { Padding = new Thickness(16), Child = layout };
+        surface.SetResourceReference(Border.BackgroundProperty, "Panel");
+        w.Content = surface;
         return w.ShowDialog() == true;
     }
 }
