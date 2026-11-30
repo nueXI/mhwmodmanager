@@ -44,6 +44,20 @@ Select related mods, open **Organize…**, and give them a **Variant group**. En
 - **Library health check…** checks archive locations, verifies deployed file contents, and lists unmanaged files under `nativePC`. Select a missing archive to locate it. The manager verifies the stored paths and file hashes before relinking.
 - **More → Notes and screenshot…** stores personal notes and a screenshot preview with the library. Both appear in the mod inspector. Notes and variant group names are searchable.
 
+## Stracker and plugin logs
+
+Open **Library Tools → Loader logs…** to read Stracker’s `loader.log` and plugin logs, including logs in nested SharpPluginLoader folders. The manager watches the configured game folder while running, even with the viewer closed or when you launch the game through Steam. It detects existing and newly created `.log` files, numbered rotations, and log-named text files. It copies their bytes locally into `Data/LoaderLogs` and keeps separate captures when a source is replaced or truncated.
+
+Select a capture to follow its latest output, filter visible lines, or choose **Open full log** for the complete file. The live preview shows the last 128 KiB. Captures remain on disk until you remove them. Logs still present at the next manager start are picked up then. Messages a plugin only sends to its console and files deleted or overwritten before capture cannot be recovered.
+
+**Loader logging…** reads the installed `loader-config.json`. Enable file logging and choose **DEBUG** for detailed Stracker messages at the next game launch. **Trace every asset path** is a separate high-volume option. These controls preserve the other loader and SharpPluginLoader settings.
+
+## Windows crash reports
+
+Open **Library Tools → Crash reports…** and select a crash to see its faulting module, exception code, offset and the last eight dated messages from each captured log. **Refresh** checks the Windows Application log and Windows Error Reporting archive and queue again. Matching event and report IDs appear as one crash. All displayed times use your local time zone.
+
+The search starts when the game process launched. If Windows has lost the process start time, the manager looks back up to one hour, stopping at the previous crash. Dated plugin messages can be recovered from older captures. For clock-only messages, the manager uses the interval when it observed those bytes arrive to resolve the date and time zone. Undated dumps and ambiguous historical clock times remain available in **Loader logs…**. Keep the manager running during play to capture new messages. Time gaps help distinguish an error immediately before a crash from an ordinary message much earlier in the session.
+
 ## Bring over a legacy library
 
 Choose **Migrate old cache…** and select the legacy `ModsCache` folder. Keep the original `ModManagerData` directory together so the manager can also read its `mods.db`. Review the migration results. **Legacy snapshot…** lets you review recorded file selections when a database was imported.

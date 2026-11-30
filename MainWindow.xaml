@@ -152,6 +152,8 @@
      <ContentControl Style="{StaticResource SidebarSection}" Content="LIBRARY TOOLS"/>
      <Button Style="{StaticResource SidebarAction}" Tag="&#xE81C;" Content="Library activity…" Click="HistoryClick"/>
      <Button Style="{StaticResource SidebarAction}" Tag="&#xE9D9;" Content="Library health check…" Click="HealthClick"/>
+     <Button Style="{StaticResource SidebarAction}" Tag="&#xE756;" Content="Loader logs…" Click="OpenLoaderLogs" ToolTip="Live Stracker and plugin logs with capture history"/>
+     <Button Style="{StaticResource SidebarAction}" Tag="&#xE9CE;" Content="Crash reports…" Click="OpenCrashes" ToolTip="Windows crash reports and preceding loader and plugin messages"/>
      <Button x:Name="MoreTools" Style="{StaticResource SidebarAction}" Tag="&#xE712;" Content="More tools  ▾" Click="OpenSidebarMenu">
       <Button.ContextMenu><ContextMenu>
        <MenuItem Header="Refresh status" Click="RefreshClick" InputGestureText="F5"/><Separator/>

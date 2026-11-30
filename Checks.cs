@@ -101,6 +101,8 @@ internal static class Checks
         }
         window.Close();
         WorkflowChecks.Run(Path.Combine(root, "workflow"));
+        CrashReportChecks.Run(Path.Combine(root,"crash-reports"));
+        LoaderLogChecks.Run(Path.Combine(root, "loader-logs"));
         LibraryToolsChecks.Run(Path.Combine(root, "library-tools"));
         var variantState = restored.Copy();
         var variant = restored.Copy().Mods.Single();

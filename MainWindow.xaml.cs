@@ -102,7 +102,7 @@ public partial class MainWindow : Window
         IgnoreRoot.Unchecked += RootClick;
         Refresh();
         Loaded += (_, _) => { SyncMonitor(); changeTimer.Start(); };
-        Closed += (_, _) => { changeTimer.Stop(); gameChanges?.Dispose(); cacheWatcher?.Dispose(); };
+        Closed += (_, _) => { changeTimer.Stop(); CloseLogCapture(); gameChanges?.Dispose(); cacheWatcher?.Dispose(); };
         changeTimer.Tick += (_, _) =>
         {
             if (!busy) PollCache();
@@ -160,6 +160,7 @@ public partial class MainWindow : Window
     {
         if (monitoredRevision == lib.State.Revision) return;
         monitoredRevision = lib.State.Revision;
+        SyncLogCapture();
         SyncCache();
         if (gameChanges != null && Paths.CI.Equals(gameChanges.Game, lib.State.Game)) { gameChanges.Update(lib.State); return; }
         gameChanges?.Dispose(); gameChanges = null;
@@ -232,6 +233,8 @@ public partial class MainWindow : Window
     {
         ThemeMode = prefs.Dark ? ThemeMode.Dark : ThemeMode.Light;
         if (Application.Current is { } app) app.ThemeMode = ThemeMode;
+        if (logViewer != null) logViewer.ThemeMode = ThemeMode;
+        if (crashViewer != null) crashViewer.ThemeMode = ThemeMode;
     }
 
     void Palette()
@@ -725,13 +728,19 @@ public partial class MainWindow : Window
         Dialog(title, new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, "OK", notice: true, owner: owner);
     }
 
-    bool Dialog(string title, UIElement content, string ok, bool notice = false, Window? owner = null)
+    void ThemeWindow(Window w)
     {
-        var w = new Window { ThemeMode = ThemeMode, Title = title, Owner = owner ?? this, Width = notice ? 530 : 700, Height = notice ? 220 : content is TextBox ? 160 : 450, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        w.ThemeMode = ThemeMode;
         w.Resources.MergedDictionaries.Add(Resources.MergedDictionaries.First(d => d.Source?.OriginalString.EndsWith("ThemeControls.xaml", StringComparison.Ordinal) == true));
         w.Resources.MergedDictionaries.Add(palette);
         w.SetResourceReference(BackgroundProperty, "Panel");
         w.SetResourceReference(ForegroundProperty, "Ink");
+    }
+
+    bool Dialog(string title, UIElement content, string ok, bool notice = false, Window? owner = null)
+    {
+        var w = new Window { Title = title, Owner = owner ?? this, Width = notice ? 530 : 700, Height = notice ? 220 : content is TextBox ? 160 : 450, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        ThemeWindow(w);
         var layout = new DockPanel();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         var cancel = new Button { Content = "Cancel", Padding = new Thickness(12, 5, 12, 5), IsCancel = true };
